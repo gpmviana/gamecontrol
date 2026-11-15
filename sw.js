@@ -1,7 +1,10 @@
-const VERSION='gc-pwa-startup-2026-11-10-1';
+const VERSION='gc-pwa-quota-2026-11-15-1';
 const ROOT = new URL('./', self.location.href);
 
 const SHELL = [
+  'gc-cloud-v20261115.js',
+  'sincronizacao-v20261115.js',
+  'control-sync-v20261115.js',
   'sincronizacao-v20261110.js',
   'control-sync-v20261110.js',
   'admin-v20261110.js',
@@ -185,4 +188,5 @@ self.addEventListener('message', event => {
 
 // Activation from the standalone recovery page refreshes future navigation; never reloads active games.
 self.addEventListener('message',event=>{if(event.data?.type!=='GC_ACCOUNT_UPDATE_ACTIVATE'||!event.source?.id)return;event.waitUntil((async()=>{const client=await self.clients.get(event.source.id);if(!client)return;const url=new URL(client.url);if(url.origin===ROOT.origin&&url.pathname===new URL('recuperar.html',ROOT).pathname)await self.skipWaiting();})());});
+
 

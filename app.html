@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt">
 <head>
+<script src="gc-cloud-v20261115.js"></script>
 <script src="safe-core-v20261107.js"></script>
 <script>
 (function(){
@@ -961,10 +962,11 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
   function startHeartbeat(deviceRef){
     if(heartbeatInterval) clearInterval(heartbeatInterval);
     heartbeatInterval = setInterval(async ()=>{
+      if(!navigator.onLine||document.hidden||window.GCCloud?.blocked())return;
       try{
         await updateDoc(deviceRef, { lastSeen: serverTimestamp() });
       }catch(e){}
-    }, 30000); // 30s
+    }, 300000); // Presença administrativa; não controla a reserva do jogo.
   }
   window.addEventListener("DOMContentLoaded", () => {
     const loginScreen   = document.getElementById("loginScreen");
@@ -1007,7 +1009,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       const grant=JSON.parse(localStorage.getItem(OFFLINE_GRANT_KEY)||'{}');window.gcModuleAccess={gameControl:true,wellness:false,athleteStats:false};window.dispatchEvent(new Event('gc:permissions'));
       loginScreen.style.display='none';appWrapper.style.display='block';appWrapper.inert=false;
       if(logoutBtn)logoutBtn.style.display='inline-flex';
-      try{const {startAccountSync}=await import('./sincronizacao-v20261110.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
+      try{const {startAccountSync}=await import('./sincronizacao-v20261115.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
     }
     async function handleAuthState(user){
       window.gcSyncAPI?.setViewer(true);
@@ -1080,13 +1082,14 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       window.gcSyncStartError='';
       window.gcSyncFailure=null;window.gcSyncStage='Carregar módulo de sincronização';
       try{
-        const {startAccountSync}=await import('./sincronizacao-v20261110.js');
+        const {startAccountSync}=await import('./sincronizacao-v20261115.js');
         if(auth.currentUser?.uid===user.uid)await startAccountSync(user,db,{isCurrent:()=>auth.currentUser?.uid===user.uid});
       }catch(error){
         console.error('Arranque da sincronização',error);
-        window.gcSyncStartError=error.code==='permission-denied'
+        const quotaMessage=window.GCCloud?.note(error);
+        window.gcSyncStartError=quotaMessage||(error.code==='permission-denied'
           ? 'Consulta · sem permissão para sincronizar. Exporta uma cópia e contacta a administração.'
-          : 'Consulta · não foi possível iniciar a sincronização. Usa Ver erro para identificar a causa.';
+          : 'Consulta · não foi possível iniciar a sincronização. Usa Ver erro para identificar a causa.');
         window.gcSyncFailure={version:'arranque-20261110',stage:window.gcSyncStage||'Arranque',code:String(error.code||error.name||'erro'),message:String(error.message||error).slice(0,1200),online:navigator.onLine};
         document.getElementById('gcSyncBar')?.remove();document.getElementById('gcControlStatus')?.remove();
         appWrapper.inert=false;
@@ -3661,6 +3664,7 @@ exportPng=()=>{if(pendingGoalScorer||pendingAssistForGoal||selectedAction||pendi
 const gcReportButton=document.getElementById('printBtn');if(gcReportButton)gcReportButton.onclick=exportPng;
 </script></body>
 </html>
+
 
 
 
