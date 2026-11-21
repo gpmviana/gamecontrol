@@ -1009,7 +1009,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       const grant=JSON.parse(localStorage.getItem(OFFLINE_GRANT_KEY)||'{}');window.gcModuleAccess={gameControl:true,wellness:false,athleteStats:false};window.dispatchEvent(new Event('gc:permissions'));
       loginScreen.style.display='none';appWrapper.style.display='block';appWrapper.inert=false;
       if(logoutBtn)logoutBtn.style.display='inline-flex';
-      try{const {startAccountSync}=await import('./sincronizacao-v20261115.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
+      try{const {startAccountSync}=await import('./sincronizacao-v20261121.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
     }
     async function handleAuthState(user){
       window.gcSyncAPI?.setViewer(true);
@@ -1082,7 +1082,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       window.gcSyncStartError='';
       window.gcSyncFailure=null;window.gcSyncStage='Carregar módulo de sincronização';
       try{
-        const {startAccountSync}=await import('./sincronizacao-v20261115.js');
+        const {startAccountSync}=await import('./sincronizacao-v20261121.js');
         if(auth.currentUser?.uid===user.uid)await startAccountSync(user,db,{isCurrent:()=>auth.currentUser?.uid===user.uid});
       }catch(error){
         console.error('Arranque da sincronização',error);
@@ -2926,7 +2926,7 @@ document.getElementById('matchDate').value=window.gcAccountStorage.getItem('gc_m
 document.getElementById('matchDate').onchange=()=>window.gcAccountStorage.setItem('gc_match_date_v1',document.getElementById('matchDate').value);
 document.getElementById('resetBtn').textContent='Novo jogo';
 document.getElementById('resetBtn').onclick=saveAndNewMatch;
-function saveCurrentGame(){if(!saveMatch({restore:true}))return;alert('Jogo guardado. O resultado, os tempos e os registos mantêm-se. Antes de fechar, confirma a indicação Sincronizado.');}
+function saveCurrentGame(){if(!saveMatch({restore:true}))return;window.gcSyncSession?.flush?.();alert('Jogo guardado. O resultado, os tempos e os registos mantêm-se. Antes de fechar, confirma a indicação Sincronizado.');}
 document.getElementById('saveCurrentGameBtn').onclick=saveCurrentGame;
 document.getElementById('saveMatchBtn').onclick=saveCurrentGame;
 document.getElementById('backupMatchesBtn').onclick=exportMatchBackup;
@@ -3664,6 +3664,7 @@ exportPng=()=>{if(pendingGoalScorer||pendingAssistForGoal||selectedAction||pendi
 const gcReportButton=document.getElementById('printBtn');if(gcReportButton)gcReportButton.onclick=exportPng;
 </script></body>
 </html>
+
 
 
 
