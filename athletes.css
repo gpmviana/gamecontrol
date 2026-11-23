@@ -2,3 +2,4 @@
 
 
 .minute-bars{grid-column:1/-1}.minute-row{display:grid;grid-template-columns:1fr auto;gap:8px 16px;width:100%;text-align:left;background:none;color:var(--text);border:0;padding:12px 0;font:inherit;cursor:pointer}.minute-row strong{font-variant-numeric:tabular-nums}.minute-row i{grid-column:1/-1;height:7px;border-radius:8px;background:#8eb6d81a;overflow:hidden}.minute-row b{display:block;height:100%;background:#8eb6d8;border-radius:8px}.minute-row:hover b,.minute-row:focus b{background:#23d7e6}
+

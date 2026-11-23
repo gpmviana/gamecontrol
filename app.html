@@ -18,7 +18,7 @@
   if(raw.getItem(ownerKey)===uid)return false;
   const target='gc_account_'+uid+'__';
   const legacy=[];
-  const allowed=key=>/^(gameControl_withWorkloadGestao_v2|gc_(team_profiles_v1|archived_teams_v1|active_team_v1|roster_v1|athlete_links_v1|purges_v1|recovery_v2|sync_conflict_copies_v1|match_archive_v1|current_match_id_v1|match_date_v1|presets_v1))($|_)/.test(key);
+  const allowed=key=>/^(gameControl_withWorkloadGestao_v2|gc_(team_profiles_v1|archived_teams_v1|active_team_v1|roster_v1|athlete_links_v1|purges_v1|recovery_v2|sync_conflict_copies_v1|match_archive_v1|current_match_id_v1|match_date_v1|presets_v1|preferences_teams_v1))($|_)/.test(key);
   if(!raw.getItem(target+'gc_sync_initialised_v1')&&!raw.getItem('gc_legacy_claimed_by_v1')){
    for(let i=0;i<raw.length;i++){const key=raw.key(i);if(allowed(key))legacy.push([key,raw.getItem(key)]);}
   }
@@ -1275,7 +1275,7 @@ header{position:relative;z-index:1300}
 
 </style>
 <style>.gc-faq-dialog details{border-top:1px solid var(--gc-line);padding:14px 0}.gc-faq-dialog summary{font-size:14px;font-weight:600;color:var(--gc-tint);cursor:pointer;line-height:1.5}.gc-faq-dialog details p{font-size:13px;line-height:1.7;margin:12px 0;color:var(--gc-ink)}.gc-updates-footer button+button{margin-top:8px}.gc-faq-dialog{width:720px}</style>
-<link rel="stylesheet" href="modules.css"><link rel="icon" type="image/png" href="favicon.png?v=20261029-blue"><link rel="stylesheet" href="history.css?v=20261030"><script src="history-core.js?v=20261030"></script></head>
+<link rel="stylesheet" href="modules.css"><link rel="icon" type="image/png" href="favicon.png?v=20261029-blue"><link rel="stylesheet" href="history.css?v=20261030"><script src="history-core.js?v=20261030"></script><link rel="stylesheet" href="preferences.css?v=20261123-1"></head>
 <body>
 <header>
   <div class="header-left">
@@ -1470,7 +1470,7 @@ function formatTime(sec){
   return `${pad(m)}:${pad(s)}`;
 }
 function updateTimerDisplay(){
-  document.getElementById("timer").textContent = formatTime(remaining);
+  document.getElementById("timer").textContent = formatTime(window.GCPreferences?.get("timerDirection")==="up"?duration-remaining:remaining);
 }
 function updateHalfBadge(){
   document.getElementById("halfBadge").textContent = firstHalf ? "1ª Parte" : "2ª Parte";
@@ -1522,18 +1522,21 @@ function tick(){
   updatePlayersUI();
   updateSummary();
   saveData();
+  if(remaining===0){pauseTimer();window.GCPreferences?.endOfPeriod();}
 }
 function startTimer(){
   if(window.gcReadOnly!==false){alert("Abre a conta antes de registar o jogo.");return;}
   if(teamIsArchived(activeTeam)){alert('Esta equipa está arquivada. Recupera-a ou escolhe outra equipa antes de iniciar o jogo.');chooseNewMatchTeam(true);return;}
   if(running) return;
   running = true;
+  window.GCPreferences?.wake(true);
   clearInterval(timerInterval);
   timerInterval = setInterval(tick,1000);
   updateFloatingPlayBtn();
 }
 function pauseTimer(){
   running = false;
+  window.GCPreferences?.wake(false);
   clearInterval(timerInterval);
   updateFloatingPlayBtn();
   saveData();
@@ -1639,7 +1642,8 @@ function updatePlayersUI(){
     const lastEl = el.querySelector(".last");
     const nameEl = el.querySelector(".name");
     if(nameEl) nameEl.textContent = p.name;
-    const displaySec = p.active ? p.rotationSecondsCurrent : p.rotationSecondsOut;
+    const displaySec = window.GCPreferences?.get("cardTime")==="total"?p.seconds:(p.active ? p.rotationSecondsCurrent : p.rotationSecondsOut);
+    const limit=window.GCPreferences?.get("rotationWarning")||0;el.classList.toggle("gc-rotation-warning",!!(limit&&p.active&&p.rotationSecondsCurrent>=limit*60));
     timeEl.textContent = formatTime(displaySec);
     // última rotação sempre visível
     lastEl.textContent = (p.lastRotation>0) ? ("Últ. rotação: " + formatTime(p.lastRotation)) : "";
@@ -1910,6 +1914,7 @@ function updateSummary(){
   });
 }
 function toggleTheme(){
+  if(window.GCPreferences){GCPreferences.save({theme:document.body.classList.contains("light-mode")?"dark":"light"});return;}
   document.body.classList.toggle("light-mode");
   theme = document.body.classList.contains("light-mode") ? "light" : "dark";
   document.getElementById("themeToggle").textContent = theme==="dark" ? "🌙" : "🌞";
@@ -2806,6 +2811,7 @@ function saveMatch({restore=false}={}){
     try{GCSafe.remember(window.gcAccountStorage,activeTeam+'/matches/'+snapshot.id,snapshot,'Jogo guardado');window.gcRecoverySaveError=null;}
     catch(error){window.gcRecoverySaveError=error;}
     window.dispatchEvent(new Event('gc:sync-status'));
+    window.dispatchEvent(new Event("gc:match-saved"));
     renderArchive();renderCombinations();return true;
   }catch(error){alert('Não foi possível guardar o jogo. O jogo atual foi mantido. Exporta uma cópia dos dados.');console.error(error);return false;}
 }
@@ -3005,6 +3011,7 @@ function beginSquadMatch(id,roster,selected){
   if(hasCurrentGame&&!saveMatch())return false;
   pauseTimer();saveData();
   if(id!==activeTeam){activateTeam(id);if(timeline.length||computeGameTime()>0){if(!saveMatch())return false;}}
+  const pref=window.GCPreferences?.teamSettings(id);if(pref){regulationMinutes=pref.minutes;extraMinutes=pref.overtime;document.getElementById("setMinutes").value=pref.minutes;}
   resetTimer();players=selected.map(freshMatchPlayer);buildPlayersDOM();
   window.gcAccountStorage.setItem('gc_roster_v1_'+id,JSON.stringify(roster));
   currentMatchId=crypto.randomUUID();window.gcAccountStorage.setItem(MATCH_ID_KEY,currentMatchId);
@@ -3103,11 +3110,13 @@ const manageTeamsButton=document.getElementById('editNamesBtn');manageTeamsButto
 document.getElementById('matchDate').onchange=()=>window.gcAccountStorage.setItem(teamStorageKey('gc_match_date_v1'),document.getElementById('matchDate').value);
 updateTeamBadge();
 /* Incrementar a versão quando existir uma nova atualização a apresentar. */
-const UPDATES_VERSION='2026-11-02.5';
+const UPDATES_VERSION='2026-11-23.preferences.1';
 const UPDATES_SEEN_KEY='gc_updates_seen_v1';
 const GAMECONTROL_UPDATES=[
+ ['Preferências à tua medida',['Abre Menu → Preferências. Personaliza cores, cartões, tamanho do texto, tema, cronómetro e opções dos relatórios. As durações por equipa só se aplicam a novos jogos.']],
+ ['Escolhe os gráficos',['Nas Estatísticas, escolhe barras, colunas, circular ou tabela para comparar a equipa. Na evolução dos atletas e no Wellness, escolhe linhas, barras, área ou tabela. A tua preferência fica guardada neste dispositivo.']],
  ['Equipas A e B em simultâneo',['Na mesma conta, cada dispositivo pode registar de forma independente. Os jogos guardados são enviados em Sincronizar e recebidos em Atualizar, sem alterar o jogo em curso.']],
- ['Continuar sem internet',['O dispositivo que está a registar mantém a reserva da equipa quando perde a ligação. Os dados ficam guardados localmente e o envio é retomado com a aplicação aberta. A reserva não fica livre por terem passado 90 segundos.']],
+ ['Continuar sem internet',['Cada dispositivo regista de forma independente. Guarda o jogo neste dispositivo; quando houver internet, usa Sincronizar para enviar e Atualizar para receber jogos guardados. Não há reserva de registo nem acompanhamento em direto.']],
  ['Identifica o teu dispositivo',['Escolhe um nome como Tablet do X ou Telemóvel do X. Esse nome identifica a origem dos jogos nas comparações. Podes alterá-lo em Menu → Nome deste dispositivo.']],
  ['Eliminar definitivamente',['Equipas arquivadas, jogos e sessões apagados, e cópias recuperáveis passam a ter eliminação definitiva com confirmação. Esta ação precisa de internet e não permite recuperar o item na aplicação.']],
  ['Cada dispositivo regista o seu jogo',['Já não há modo de consulta, pedidos de controlo ou continuação de emergência. Guarda no dispositivo e usa Sincronizar para enviar os jogos guardados. Atualizar procura jogos na conta, sem alterar o jogo em curso.']],
@@ -3122,7 +3131,7 @@ function showGameControlUpdates(){
   const dialog=document.createElement('dialog');dialog.id='gcUpdatesDialog';dialog.className='gc-zone-dialog gc-updates-dialog';
   dialog.setAttribute('aria-labelledby','gcUpdatesTitle');
   const heading=document.createElement('h2');heading.id='gcUpdatesTitle';heading.textContent='Novidades do Game Control';dialog.appendChild(heading);
-  const version=document.createElement('p');version.className='gc-note';version.textContent='Atualização · 02/11/2026';dialog.appendChild(version);
+  const version=document.createElement('p');version.className='gc-note';version.textContent='Atualização · 23/11/2026';dialog.appendChild(version);
   const body=document.createElement('div');body.className='gc-updates-body';
   GAMECONTROL_UPDATES.forEach(([title,items])=>{
     const section=document.createElement('section');const h=document.createElement('h3');h.textContent=title;section.appendChild(h);
@@ -3198,7 +3207,7 @@ const resetWithPeriods=resetTimer;
 resetTimer=function(){matchPeriod=1;document.getElementById('setMinutes').value=regulationMinutes;resetWithPeriods();updateHalfBadge();};
 /* Fecho consistente de todas as janelas, incluindo conteúdo com scroll. */
 function attachDialogClose(dialog){
-  if(dialog.classList.contains('gc-origin-dialog')||dialog.classList.contains('gc-past-dialog'))return;
+  if(dialog.classList.contains('gc-preferences')||dialog.classList.contains('gc-origin-dialog')||dialog.classList.contains('gc-past-dialog'))return;
   if(dialog.querySelector('.gc-dialog-closebar'))return;
   const bar=document.createElement('div');bar.className='gc-dialog-closebar';
   const close=document.createElement('button');close.type='button';close.textContent='✕ Fechar';close.setAttribute('aria-label','Fechar janela');
@@ -3282,6 +3291,7 @@ window.gcSyncAPI={
  setViewer(value){if(value&&!window.gcReadOnly)pauseTimer();window.gcReadOnly=value;},
  snapshot:()=>archiveSnapshot(),
  restoreArchive(path,payload){const id=path.split('/')[0];if(path.includes('/matches/')){this.apply(path,{...payload,savedAt:new Date().toISOString()});renderArchive();renderCombinations();}else{throw Error('Para o jogo em curso, exporta primeiro a versão e usa a importação de cópia.');}},
+ clockRunning:()=>!!running,
  running:()=>!!(running||pendingPlayerEvent||pendingGoalScorer||pendingAssistForGoal||selectedAction||document.querySelector('dialog[open]')),
  deviceLocalMode:true,
  initialised:()=>window.gcAccountStorage.getItem('gc_sync_initialised_v1')==='true',
@@ -3295,7 +3305,7 @@ window.gcSyncAPI={
    const state=JSON.parse(window.gcAccountStorage.getItem('gameControl_withWorkloadGestao_v2_'+id)||'null');
    const roster=JSON.parse(window.gcAccountStorage.getItem('gc_roster_v1_'+id)||'null')||(state?.players||[]).map(p=>({id:p.id,name:p.name,isGK:!!p.isGK}));
    const athleteLinks={...JSON.parse(window.gcAccountStorage.getItem("gc_athlete_links_v1_"+id)||"{}"),...Object.fromEntries(roster.map(p=>[p.id,p.athleteId||p.id]))};
-   result[id]={id,name,roster,athleteLinks,state,archiveStatus:archivedTeams()[id]||{archived:false},matchId:window.gcAccountStorage.getItem('gc_current_match_id_v1_'+id),matchDate:window.gcAccountStorage.getItem('gc_match_date_v1_'+id),presets:JSON.parse(window.gcAccountStorage.getItem('gc_presets_v1_'+id)||'{}')};
+   result[id]={id,name,roster,athleteLinks,preferences:JSON.parse(window.gcAccountStorage.getItem("gc_preferences_teams_v1")||"{}")[id]||null,state,archiveStatus:archivedTeams()[id]||{archived:false},matchId:window.gcAccountStorage.getItem('gc_current_match_id_v1_'+id),matchDate:window.gcAccountStorage.getItem('gc_match_date_v1_'+id),presets:JSON.parse(window.gcAccountStorage.getItem('gc_presets_v1_'+id)||'{}')};
    const archive=JSON.parse(window.gcAccountStorage.getItem('gc_match_archive_v1_'+id)||'[]');
    for(const game of archive)result[id+'/matches/'+game.id]=game;
   }
@@ -3308,6 +3318,7 @@ window.gcSyncAPI={
    const profiles=JSON.parse(window.gcAccountStorage.getItem('gc_team_profiles_v1')||'{}');profiles[id]=payload.name;window.gcAccountStorage.setItem('gc_team_profiles_v1',JSON.stringify(profiles));
    window.gcAccountStorage.setItem('gc_roster_v1_'+id,JSON.stringify(payload.roster||[]));
    window.gcAccountStorage.setItem('gc_athlete_links_v1_'+id,JSON.stringify(payload.athleteLinks||{}));
+   if(payload.preferences){const prefs=JSON.parse(window.gcAccountStorage.getItem('gc_preferences_teams_v1')||'{}');prefs[id]=payload.preferences;window.gcAccountStorage.setItem('gc_preferences_teams_v1',JSON.stringify(prefs));}
    if(payload.state)window.gcAccountStorage.setItem('gameControl_withWorkloadGestao_v2_'+id,JSON.stringify(payload.state));
    if(payload.matchId)window.gcAccountStorage.setItem('gc_current_match_id_v1_'+id,payload.matchId);
    if(payload.matchDate)window.gcAccountStorage.setItem('gc_match_date_v1_'+id,payload.matchDate);
@@ -3500,7 +3511,7 @@ function validateAccountImport(text){
  if(text.length>15000000)throw Error('A cópia excede o tamanho permitido.');
  const backup=JSON.parse(text);
  if(!['gamecontrol-account-copy','gamecontrol-full'].includes(backup.format)||backup.version!==1||!backup.data||Array.isArray(backup.data)||typeof backup.data!=='object')throw Error('Escolhe uma cópia completa de conta.');
- const allowed=key=>/^(gameControl_withWorkloadGestao_v2|gc_(team_profiles_v1|archived_teams_v1|active_team_v1|roster_v1|athlete_links_v1|purges_v1|recovery_v2|sync_conflict_copies_v1|match_archive_v1|current_match_id_v1|match_date_v1|presets_v1))($|_)/.test(key);
+ const allowed=key=>/^(gameControl_withWorkloadGestao_v2|gc_(team_profiles_v1|archived_teams_v1|active_team_v1|roster_v1|athlete_links_v1|purges_v1|recovery_v2|sync_conflict_copies_v1|match_archive_v1|current_match_id_v1|match_date_v1|presets_v1|preferences_teams_v1))($|_)/.test(key);
  const entries=Object.entries(backup.data).filter(([key])=>allowed(key));
  if(!entries.length)throw Error('A cópia não contém equipas ou jogos compatíveis.');
  if(entries.some(([,value])=>typeof value!=='string'||/[<>]/.test(value)))throw Error('A cópia contém dados inválidos.');
@@ -3663,8 +3674,9 @@ updateTeamBadge=function(){updateBadgeWithWellness();wellnessModuleLink.href='we
 exportArchivedReport=game=>GCReport.open(game);
 exportPng=()=>{if(pendingGoalScorer||pendingAssistForGoal||selectedAction||pendingPlayerEvent){alert('Conclui ou cancela a ação antes de exportar.');return;}GCReport.open(archiveSnapshot());};
 const gcReportButton=document.getElementById('printBtn');if(gcReportButton)gcReportButton.onclick=exportPng;
-</script></body>
+</script><script src="preferences.js?v=20261123-1"></script><script>window.addEventListener("gc:preferences",()=>{theme=document.body.classList.contains("light-mode")?"light":"dark";updateTimerDisplay();updatePlayersUI();GCPreferences.wake(running);});</script></body>
 </html>
+
 
 
 

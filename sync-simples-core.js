@@ -20,7 +20,7 @@ export async function syncChoice(local,cloud,base){
 }
 export function describe(value){
  if(!value)return 'Sem versão guardada';
- if(value.roster)return (value.name||'Equipa')+' · '+value.roster.length+' atletas no plantel';
+ if(value.roster)return (value.name||'Equipa')+' · '+value.roster.length+' atletas no plantel'+(value.preferences?' · '+value.preferences.minutes+' min por parte · prolongamento '+value.preferences.overtime+' min':'');
  const seconds=(value.players||[]).reduce((n,p)=>n+(Number(p.seconds)||0),0);
  const s=Math.round(seconds);
  return (value.teamA||'Equipa')+' '+(value.scoreA??0)+'–'+(value.scoreB??0)+' '+(value.teamB||'Adversário')+' · '+(value.date||'sem data')+' · '+(value.timeline||[]).length+' eventos · '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' de utilização somada';

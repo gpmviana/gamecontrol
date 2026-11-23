@@ -188,6 +188,7 @@ function openPlayerProfile(playerId){
  $('profileAll').onclick=()=>{$('profileFrom').value='';$('profileTo').value='';$('profileType').value='all';renderPlayerProfile();};renderPlayerProfile();window.scrollTo({top:0,behavior:'smooth'});
 }
 function individualChart(sessions,playerId,kind,label,max,color){
+ if(window.GCCharts){const key=kind==='pse'?'pse':kind==='load'?'load':'wellness';const points=sessions.map(s=>({date:s.date,label:s.date+' · '+s.title,type:s.type==='jogo'?'Jogo':'Treino',value:kind.startsWith('metric:')?(s.records[playerId]?.wellness?.[kind.slice(7)]??null):kind==='wellness'?wellnessTotal(s.records[playerId]):kind==='pse'?(validPSE(s.records[playerId])?s.records[playerId].pse:null):loadValue(s.records[playerId])}));return GCCharts.temporal(label,points,GCPreferences.get(key),kind==='pse'?'/ 10':kind==='wellness'?'/ 25':kind.startsWith('metric:')?'/ 5':'UA',max);}
  const points=sessions.map(s=>({s,value:kind.startsWith('metric:')?(s.records[playerId]?.wellness?.[kind.slice(7)]??null):kind==='wellness'?wellnessTotal(s.records[playerId]):kind==='pse'?(validPSE(s.records[playerId])?s.records[playerId].pse:null):loadValue(s.records[playerId])}));
  if(!points.some(p=>p.value!==null))return `<section class="panel individual-chart"><h2>${label}</h2><div class="empty-state">Ainda sem respostas para este gráfico.</div></section>`;
  const width=600,height=205,left=40,right=18,top=20,bottom=40,plotH=height-top-bottom,x=i=>left+(points.length===1?(width-left-right)/2:i*(width-left-right)/(points.length-1)),y=value=>top+(max-value)/max*plotH;
@@ -357,3 +358,6 @@ const renderSessionBeforeHistory=renderSession;renderSession=function(){renderSe
 
 
 window.addEventListener('gc:purges',()=>{const old=state.sessions.length;state.sessions=state.sessions.filter(s=>!window.gcPermanent?.sessionBlocked(s));state.teams=GCSharedRoster.readTeams();if(!state.teams.length){$('moduleContent').hidden=true;$('moduleGate').hidden=false;$('moduleStatus').textContent='Não há equipas disponíveis. Cria ou recupera uma equipa na aplicação mãe e atualiza os dados.';return;}if(!state.teams.some(t=>t.id===ui.historyTeam))ui.historyTeam=state.teams[0].id;if(state.sessions.length!==old){if(!state.sessions.some(s=>s.id===state.currentId)){state.currentId=null;ui.selected=null;ui.dirty=false;$('playerProfile').hidden=true;}renderHistory();renderSession();if(ui.page==='plantel')renderRoster();}});
+
+
+window.addEventListener("gc:preferences",()=>{if(ui.profilePlayer){renderPlayerProfile();wireChartPoints();}});
