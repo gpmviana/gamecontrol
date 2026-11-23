@@ -1009,7 +1009,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       const grant=JSON.parse(localStorage.getItem(OFFLINE_GRANT_KEY)||'{}');window.gcModuleAccess={gameControl:true,wellness:false,athleteStats:false};window.dispatchEvent(new Event('gc:permissions'));
       loginScreen.style.display='none';appWrapper.style.display='block';appWrapper.inert=false;
       if(logoutBtn)logoutBtn.style.display='inline-flex';
-      try{const {startAccountSync}=await import('./sincronizacao-v20261121.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
+      try{const {startAccountSync}=await import('./sincronizacao-v20261123.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
     }
     async function handleAuthState(user){
       window.gcSyncAPI?.setViewer(true);
@@ -1082,7 +1082,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       window.gcSyncStartError='';
       window.gcSyncFailure=null;window.gcSyncStage='Carregar módulo de sincronização';
       try{
-        const {startAccountSync}=await import('./sincronizacao-v20261121.js');
+        const {startAccountSync}=await import('./sincronizacao-v20261123.js');
         if(auth.currentUser?.uid===user.uid)await startAccountSync(user,db,{isCurrent:()=>auth.currentUser?.uid===user.uid});
       }catch(error){
         console.error('Arranque da sincronização',error);
@@ -1255,7 +1255,7 @@ body{font-weight:400;line-height:1.45}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#171c22"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Game Control"><link rel="apple-touch-icon" href="icon-192.png?v=20261029-blue">
 <style>
-#gcOfflineBar,#gcSyncBar{display:none!important}
+#gcOfflineBar{display:none!important}
 header{position:relative;z-index:1300}
 #gcAppMenu{position:relative;font-family:inherit}
 #gcAppMenu>summary{list-style:none;display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--gc-line);border-radius:8px;background:var(--gc-raised);color:var(--gc-ink);font-size:20px;cursor:pointer}
@@ -1524,7 +1524,7 @@ function tick(){
   saveData();
 }
 function startTimer(){
-  if(window.gcReadOnly!==false){alert("Assume o controlo desta equipa antes de registar o jogo.");return;}
+  if(window.gcReadOnly!==false){alert("Abre a conta antes de registar o jogo.");return;}
   if(teamIsArchived(activeTeam)){alert('Esta equipa está arquivada. Recupera-a ou escolhe outra equipa antes de iniciar o jogo.');chooseNewMatchTeam(true);return;}
   if(running) return;
   running = true;
@@ -2787,7 +2787,7 @@ function archiveSnapshot(){
     scoreA,scoreB,duration,remaining,firstHalf,matchPeriod,regulationMinutes,extraMinutes,players:JSON.parse(JSON.stringify(players)),timeline:JSON.parse(JSON.stringify(timeline))};
 }
 function saveMatch({restore=false}={}){
-  if(window.gcReadOnly===true){alert("Este dispositivo está em consulta.");return false;}
+  if(window.gcReadOnly===true){alert("A conta ainda não foi preparada neste dispositivo.");return false;}
   if(pendingGoalScorer||pendingAssistForGoal||selectedAction||pendingPlayerEvent){alert('Conclui ou cancela a ação selecionada antes de guardar o jogo.');return false;}
   pauseTimer();
   try{
@@ -2969,7 +2969,7 @@ function chooseNewMatchTeam(manageOnly=false){
   const name=document.createElement('input');name.placeholder='Ex.: Clube · Iniciados A';name.maxLength=80;name.required=true;label.appendChild(name);form.appendChild(label);
   const create=document.createElement('button');create.type='submit';create.textContent='Criar equipa e continuar';form.appendChild(create);
   form.onsubmit=event=>{
-    event.preventDefault();if(!window.gcSyncSession||!window.gcSyncReady||!navigator.onLine){alert(window.gcSyncStartError?'Não foi possível preparar a conta. Fecha esta janela e usa Ver erro no topo.':'Aguarda a confirmação da ligação antes de criar uma equipa.');return;}const value=name.value.trim();if(!value)return;
+    event.preventDefault();if(!window.gcSyncSession){alert(window.gcSyncStartError?'Não foi possível preparar a conta. Fecha esta janela e usa Ver erro no topo.':'Aguarda a confirmação da ligação antes de criar uma equipa.');return;}const value=name.value.trim();if(!value)return;
     if(Object.values(TEAM_PROFILES).some(n=>n.toLocaleLowerCase('pt')===value.toLocaleLowerCase('pt'))){alert('Já existe uma equipa com esse nome.');return;}
     const id=crypto.randomUUID();TEAM_PROFILES[id]=value;window.gcAccountStorage.setItem('gc_team_profiles_v1',JSON.stringify(TEAM_PROFILES));window.gcAccountStorage.setItem('gc_roster_v1_'+id,'[]');dialog.close();chooseSquad(id,manageOnly);
   };dialog.appendChild(form);
@@ -2984,7 +2984,7 @@ function readTeamRoster(id){
   return source.map(p=>({id:p.id,athleteId:p.athleteId||p.id,name:p.name,isGK:!!p.isGK,number:p.number??''}));
 }
 function saveTeamRoster(id,roster){
-  if(!window.gcCanEditTeam?.(id)){alert('Assume o controlo desta equipa antes de guardar o plantel.');return false;}
+  if(!window.gcCanEditTeam?.(id)){alert('Abre a conta antes de guardar o plantel.');return false;}
   const links={...JSON.parse(window.gcAccountStorage.getItem('gc_athlete_links_v1_'+id)||'{}'),...Object.fromEntries(roster.map(p=>[p.id,p.athleteId||p.id]))};window.gcAccountStorage.setItem('gc_athlete_links_v1_'+id,JSON.stringify(links));
   window.gcAccountStorage.setItem('gc_roster_v1_'+id,JSON.stringify(roster));
   if(id!==activeTeam)return;
@@ -2999,7 +2999,7 @@ function saveTeamRoster(id,roster){
 }
 function freshMatchPlayer(p){return {id:p.id,athleteId:p.athleteId||p.id,name:p.name,number:p.number??'',isGK:!!p.isGK,active:false,seconds:0,secondsOut:0,part1:0,part2:0,rotations:0,rotationSecondsCurrent:0,rotationSecondsOut:0,lastRotation:0,fatigue:0,fouls:0,yc:false,rc:false,goals:0,assists:0};}
 function beginSquadMatch(id,roster,selected){
-  if(id!==activeTeam||!window.gcCanEditTeam?.(id)){alert('Assume o controlo desta equipa antes de começar o jogo.');return false;}
+  if(id!==activeTeam||!window.gcCanEditTeam?.(id)){alert('Abre a conta antes de começar o jogo.');return false;}
   if(!selected.length){alert('Seleciona pelo menos um jogador convocado.');return false;}
   const hasCurrentGame=timeline.length||computeGameTime()>0||scoreA||scoreB||document.getElementById('teamB').value.trim();
   if(hasCurrentGame&&!saveMatch())return false;
@@ -3106,11 +3106,11 @@ updateTeamBadge();
 const UPDATES_VERSION='2026-11-02.5';
 const UPDATES_SEEN_KEY='gc_updates_seen_v1';
 const GAMECONTROL_UPDATES=[
- ['Equipas A e B em simultâneo',['Na mesma conta, podes registar uma equipa no tablet e outra no telemóvel. Só a equipa que já está em utilização fica em consulta nos restantes dispositivos.']],
+ ['Equipas A e B em simultâneo',['Na mesma conta, cada dispositivo pode registar de forma independente. Os jogos guardados são enviados em Sincronizar e recebidos em Atualizar, sem alterar o jogo em curso.']],
  ['Continuar sem internet',['O dispositivo que está a registar mantém a reserva da equipa quando perde a ligação. Os dados ficam guardados localmente e o envio é retomado com a aplicação aberta. A reserva não fica livre por terem passado 90 segundos.']],
- ['Identifica o teu dispositivo',['Escolhe um nome como Tablet do X ou Telemóvel do X. Esse nome aparece nos pedidos de registo. Podes alterá-lo em Menu → Nome deste dispositivo.']],
+ ['Identifica o teu dispositivo',['Escolhe um nome como Tablet do X ou Telemóvel do X. Esse nome identifica a origem dos jogos nas comparações. Podes alterá-lo em Menu → Nome deste dispositivo.']],
  ['Eliminar definitivamente',['Equipas arquivadas, jogos e sessões apagados, e cópias recuperáveis passam a ter eliminação definitiva com confirmação. Esta ação precisa de internet e não permite recuperar o item na aplicação.']],
- ['Passar o registo com autorização',['Usa Pedir registo na mesma equipa. O pedido dura 90 segundos e só passa depois de guardar e confirmar os dados no outro dispositivo. Sem internet, a equipa continua reservada. Podes usar outra equipa em simultâneo.']],
+ ['Cada dispositivo regista o seu jogo',['Já não há modo de consulta, pedidos de controlo ou continuação de emergência. Guarda no dispositivo e usa Sincronizar para enviar os jogos guardados. Atualizar procura jogos na conta, sem alterar o jogo em curso.']],
  ['Perfil e atletas',['Completa o nome e o clube se faltarem. Depois podes editar em Menu → Perfil. Nos plantéis, já podes desfazer uma ligação entre atletas.']],
  ['Guardar com recuperação',['Guardar novamente atualiza a partida. Em Jogos guardados → Versões podes exportar ou recuperar registos anteriores conservados desde esta atualização.']],
  ['O mesmo atleta em várias equipas',['Em Gerir equipas, usa Adicionar atleta de outra equipa. Para jogadores já criados em duplicado, usa Ligar atleta. Nas Estatísticas, escolhe uma equipa ou Todas as equipas.']],
@@ -3283,6 +3283,7 @@ window.gcSyncAPI={
  snapshot:()=>archiveSnapshot(),
  restoreArchive(path,payload){const id=path.split('/')[0];if(path.includes('/matches/')){this.apply(path,{...payload,savedAt:new Date().toISOString()});renderArchive();renderCombinations();}else{throw Error('Para o jogo em curso, exporta primeiro a versão e usa a importação de cópia.');}},
  running:()=>!!(running||pendingPlayerEvent||pendingGoalScorer||pendingAssistForGoal||selectedAction||document.querySelector('dialog[open]')),
+ deviceLocalMode:true,
  initialised:()=>window.gcAccountStorage.getItem('gc_sync_initialised_v1')==='true',
  seed(){window.gcAccountStorage.setItem('gc_sync_initialised_v1','true');},
  collect(){
@@ -3573,13 +3574,13 @@ function readSyncText(){return document.getElementById('gcSyncBar')?.querySelect
 function readOfflineText(){return document.getElementById('gcOfflineBar')?.querySelector('span')?.textContent||'';}
 function updateCompactStatus(){
  const login=document.getElementById('loginScreen');cleanStatus.hidden=!!login&&getComputedStyle(login).display!=='none';groups.account.hidden=cleanStatus.hidden;
- const sync=readSyncText(),offline=readOfflineText(),conflict=/versões diferentes|conflito/i.test(sync);
+ const sync=readSyncText(),offline=readOfflineText(),conflict=/versões diferentes|conflito|para comparar/i.test(sync);
  cleanStatus.dataset.warning=String(conflict||window.gcLocalSaveError||window.gcRecoverySaveError||/pendente|possível|alterações por receber/i.test(sync));
  conflictShortcut.hidden=!conflict;
  retrySync.hidden=!window.gcSyncStartError;
  syncDetails.hidden=!window.gcSyncFailure;
  exportLocal.hidden=!(window.gcReadOnly||window.gcLocalSaveError||window.gcRecoverySaveError||!navigator.onLine);
- cleanStatusText.textContent=window.gcLocalSaveError?'Jogo em memória · exporta uma cópia agora':window.gcRecoverySaveError?'Jogo guardado no dispositivo · cópia de recuperação indisponível':window.gcSyncStartError|| (window.gcReadOnly===true?'Consulta desta equipa · podes escolher outra equipa':!navigator.onLine?'Sem ligação · dados guardados neste dispositivo':conflict?'Conflito de versões por resolver':sync.startsWith('Sincronizado')?sync.replace('Sincronizado · ','Sincronizado às '):/alterações.*receber/i.test(sync)?'Alterações por receber':/pendente|possível/i.test(sync)?sync:'A sincronizar…');
+ cleanStatusText.textContent=window.gcLocalSaveError?'Jogo em memória · exporta uma cópia agora':window.gcRecoverySaveError?'Jogo guardado no dispositivo · cópia de recuperação indisponível':window.gcSyncStartError|| (window.gcReadOnly===true?'Consulta desta equipa · podes escolher outra equipa':!navigator.onLine?'Sem ligação · dados guardados neste dispositivo':conflict?'Conflito de versões por resolver':sync.startsWith('Sincronizado')?sync.replace('Sincronizado · ','Sincronizado às '):/alterações.*receber/i.test(sync)?'Alterações por receber':sync||'Registo neste dispositivo');
  cleanStatus.title=[sync,offline].filter(Boolean).join('\n');
  const storageNotice=document.getElementById('gcStorageNotice');
  storageNotice.hidden=cleanStatus.hidden||!(window.gcLocalSaveError||window.gcRecoverySaveError);
@@ -3600,7 +3601,7 @@ function organiseAppMenu(){
  ])moveControl(id,label,group);
  const theme=document.getElementById('themeToggle');if(theme){theme.title='Mudar tema';theme.setAttribute('aria-label','Mudar tema');}
  const syncBar=document.getElementById('gcSyncBar');
- if(syncBar){for(const button of [...syncBar.querySelectorAll('button')]){
+ if(syncBar&&!window.gcSyncAPI.deviceLocalMode){for(const button of [...syncBar.querySelectorAll('button')]){
    if(button.textContent==='Exportar cópia completa'){button.remove();continue;}
    if(button.textContent==='Resolver conflito')button.dataset.conflictAction='true';
    groups.data.appendChild(button);
@@ -3616,7 +3617,7 @@ const helpLink=document.createElement('a');helpLink.id='gcHelpLink';helpLink.hre
 const stateButton=document.createElement('button');stateButton.textContent='Estado da ligação e ajuda offline';stateButton.onclick=()=>{
  const dialog=document.createElement('dialog');dialog.className='gc-zone-dialog';
  const title=document.createElement('h3');title.textContent='Ligação e utilização offline';dialog.appendChild(title);
- for(const value of [readSyncText(),readOfflineText(),'A primeira entrada precisa de internet. Depois da validação e da preparação dos ficheiros, podes utilizar offline até 7 dias.','Sem rede, os dados ficam neste dispositivo. O envio é retomado com internet e a aplicação aberta. Antes de fechar, confirma a sincronização.','A cópia de segurança guarda um ficheiro da tua conta. Exporta-a antes de importar dados ou limpar o navegador.']){
+ for(const value of [readSyncText(),readOfflineText(),'A primeira entrada precisa de internet. Depois da validação e da preparação dos ficheiros, podes utilizar offline até 7 dias.','Sem rede, os dados ficam neste dispositivo. Guarda o jogo. Com internet, usa Sincronizar para enviar e Atualizar para procurar jogos de outros dispositivos. Não há acompanhamento em direto.','A cópia de segurança guarda um ficheiro da tua conta. Exporta-a antes de importar dados ou limpar o navegador.']){
   if(!value)continue;const paragraph=document.createElement('p');paragraph.textContent=value;dialog.appendChild(paragraph);
  }
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.appendChild(dialog);dialog.showModal();
