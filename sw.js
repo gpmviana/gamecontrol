@@ -1,7 +1,8 @@
-const VERSION='gc-preferences-2026-11-23-1';
+const VERSION='gc-local-history-2026-11-29-1';
 const ROOT = new URL('./', self.location.href);
 
 const SHELL = [
+  'match-sources-v20261129.js',
   'preferences.js',
   'preferences.css',
   'preferences-charts.js',
@@ -195,6 +196,7 @@ self.addEventListener('message', event => {
 
 // Activation from the standalone recovery page refreshes future navigation; never reloads active games.
 self.addEventListener('message',event=>{if(event.data?.type!=='GC_ACCOUNT_UPDATE_ACTIVATE'||!event.source?.id)return;event.waitUntil((async()=>{const client=await self.clients.get(event.source.id);if(!client)return;const url=new URL(client.url);if(url.origin===ROOT.origin&&url.pathname===new URL('recuperar.html',ROOT).pathname)await self.skipWaiting();})());});
+
 
 
 

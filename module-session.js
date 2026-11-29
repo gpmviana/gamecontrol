@@ -3,6 +3,7 @@ import {initializeApp,getApps} from 'https://www.gstatic.com/firebasejs/12.6.0/f
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,getDocsFromServer,collection,setDoc,updateDoc,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 import {firebaseConfig} from './firebase-config.js';
+import {mergeMatchArchives} from './match-sources-v20261129.js';
 import {modulePermissions,moduleAllowed,canonical,wellnessMerge} from './permissoes.js';
 
 const moduleName=document.body.dataset.gcModule,app=getApps()[0]||initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),labels={wellness:'Wellness',athleteStats:'Estatísticas dos atletas'};
@@ -105,18 +106,19 @@ async function readCloud(user){
 
  assertOwner(user);
 
+ const localValue=(k,fallback)=>{try{return JSON.parse(cacheGet(k)||'null')??fallback;}catch{return fallback;}};
  window.GCSharedRoster={
   readTeams:()=>Object.entries(profiles).filter(([id])=>!archived[id]&&!permanent?.blocks(id)).map(([id,name])=>({
    id,
    name,
-   athleteLinks:structuredClone(links[id]||{}),
-   players:structuredClone(rosters[id])
+   athleteLinks:structuredClone(localValue('gc_athlete_links_v1_'+id,links[id]||{})),
+   players:structuredClone(localValue('gc_roster_v1_'+id,rosters[id]))
   })),
   storage:{
    getItem:k=>{
     if(k==='gc_team_profiles_v1')return JSON.stringify(Object.fromEntries(Object.entries(profiles).filter(([id])=>!archived[id]&&!permanent?.blocks(id))));
     if(k.startsWith('gc_roster_v1_'))return JSON.stringify(rosters[k.slice(13)]||[]);
-    if(k.startsWith('gc_match_archive_v1_'))return JSON.stringify((archives[k.slice(20)]||[]).filter(g=>!permanent?.blocks(k.slice(20)+'/matches/'+g.id)));
+    if(k.startsWith('gc_match_archive_v1_')){let local=[];try{local=JSON.parse(cacheGet(k)||'[]');}catch{}return JSON.stringify(mergeMatchArchives(archives[k.slice(20)]||[],local).filter(g=>!permanent?.blocks(k.slice(20)+'/matches/'+g.id)));}
     if(k==='gc_active_team_v1')return cacheGet(k);
     return cacheGet(k);
    }
@@ -131,6 +133,8 @@ async function readCloud(user){
    if(moduleName==='athleteStats'){const state=JSON.parse(cacheGet('gc_wellness_view_v1')||'{"sessions":[]}');state.teams=window.GCSharedRoster.readTeams();cacheSet('gc_wellness_view_v1',JSON.stringify(state));}
    window.dispatchEvent(new Event('gc:teams-updated'));
   }
+  const localChanged=event=>{if(event?.type==='storage'&&event.key!==null&&!['gc_match_archive_v1_','gc_roster_v1_','gc_athlete_links_v1_'].some(k=>event.key.startsWith(prefix(user.uid)+k)))return;if(event?.type==='visibilitychange'&&document.visibilityState!=='visible')return;notify();};
+  window.addEventListener('storage',localChanged);window.addEventListener('focus',localChanged);document.addEventListener('visibilitychange',localChanged);stops.push(()=>{window.removeEventListener('storage',localChanged);window.removeEventListener('focus',localChanged);document.removeEventListener('visibilitychange',localChanged);});
   function watchMatches(id){if(watched.has(id))return;watched.add(id);stops.push(onSnapshot(collection(db,'users',user.uid,'teams',id,'matches'),snapshot=>{
    if(!valid()||snapshot.metadata.fromCache)return;archives[id]=snapshot.docs.map(d=>d.data().payload).filter(Boolean);notify();
   },()=>report('Não foi possível atualizar os jogos. Usa Atualizar dados.')));}
@@ -490,5 +494,6 @@ window.addEventListener('beforeunload',event=>{
 
 auth.languageCode='pt';
 onAuthStateChanged(auth,boot);
+
 
 
