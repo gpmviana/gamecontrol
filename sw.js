@@ -1,4 +1,4 @@
-const VERSION='gc-statistics-custom-2026-11-30-1';
+const VERSION='gc-statistics-custom-2026-11-30-2';
 const ROOT = new URL('./', self.location.href);
 
 const SHELL = [

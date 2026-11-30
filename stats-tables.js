@@ -13,5 +13,6 @@
   headers.forEach((h,col)=>{const text=h.textContent.trim(),button=document.createElement('button'),label=document.createElement('span'),arrow=document.createElement('span');button.type='button';button.className='gc-sort-button';label.textContent=text;arrow.className='gc-sort-arrow';arrow.setAttribute('aria-hidden','true');arrow.textContent=' ↕';button.append(label,arrow);button.onclick=()=>{const previous=remembered.get(identity),dir=previous?.col===col?(previous.dir==='desc'?'asc':'desc'):types[col]==='number'?'desc':'asc';sort(col,dir);};h.replaceChildren(button);h.setAttribute('aria-sort','none');});
   const prior=remembered.get(identity);if(prior&&prior.col<headers.length)sort(prior.col,prior.dir);
  }}
- root.GCStatsTables={enhance,value,compare};
+ function clear(container){for(const key of remembered.keys())if(key.startsWith(container+'|'))remembered.delete(key);}
+ root.GCStatsTables={enhance,value,compare,clear};
 })(typeof window==='undefined'?globalThis:window);
