@@ -1,4 +1,4 @@
-const VERSION='gc-received-games-2026-12-19-1';
+const VERSION='gc-received-games-2026-12-19-2';
 const ROOT = new URL('./', self.location.href);
 
 const SHELL = [

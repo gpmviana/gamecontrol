@@ -126,7 +126,7 @@ export async function startAccountSync(user,db,options={}){
  button('Nome do dispositivo',()=>{const n=prompt('Nome deste dispositivo (ex.: Tablet do João ou Telemóvel do João)',label());if(n?.trim())store.setItem('gc_device_name_v1',n.trim().slice(0,80));});
  function openNext(){
   if(busy)return;if(api.running()){report('Pausa o cronómetro e fecha a ação para comparar.');return;}
-  const fresh=incoming();if(fresh.length){openReceived();return;}const entry=proposals.entries().next().value;if(!entry){updateButtons();return;}
+  const fresh=new Set(incoming().map(([path])=>path));const entry=[...proposals].find(([path])=>!fresh.has(path));if(!entry){if(fresh.size)openReceived();else updateButtons();return;}
   const [path,item]=entry;const d=document.createElement('dialog');d.className='gc-zone-dialog gc-setup-dialog';d.dataset.gcRead='true';d.style.cssText='width:min(760px,92vw);max-height:85vh;overflow:auto;padding:24px';
   const h=document.createElement('h2');h.textContent=item.local?'Escolhe a versão a guardar':'Jogo recebido na conta';d.append(h);
   const note=document.createElement('p');note.textContent='O jogo em curso não será alterado. As versões não são somadas automaticamente.';d.append(note);
