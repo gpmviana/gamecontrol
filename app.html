@@ -1009,7 +1009,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       const grant=JSON.parse(localStorage.getItem(OFFLINE_GRANT_KEY)||'{}');window.gcModuleAccess={gameControl:true,wellness:false,athleteStats:false};window.dispatchEvent(new Event('gc:permissions'));
       loginScreen.style.display='none';appWrapper.style.display='block';appWrapper.inert=false;
       if(logoutBtn)logoutBtn.style.display='inline-flex';
-      try{const {startAccountSync}=await import('./sincronizacao-v20261123.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
+      try{const {startAccountSync}=await import('./sincronizacao-v20261219.js');await startAccountSync(user,db,{offline:true});}catch(error){console.warn('Sincronização por iniciar quando houver internet',error);}
     }
     async function handleAuthState(user){
       window.gcSyncAPI?.setViewer(true);
@@ -1082,7 +1082,7 @@ body.light-mode dialog.gc-origin-dialog{--origin-bg:#f8fafc;--origin-card:rgba(8
       window.gcSyncStartError='';
       window.gcSyncFailure=null;window.gcSyncStage='Carregar módulo de sincronização';
       try{
-        const {startAccountSync}=await import('./sincronizacao-v20261123.js');
+        const {startAccountSync}=await import('./sincronizacao-v20261219.js');
         if(auth.currentUser?.uid===user.uid)await startAccountSync(user,db,{isCurrent:()=>auth.currentUser?.uid===user.uid});
       }catch(error){
         console.error('Arranque da sincronização',error);
@@ -3678,6 +3678,7 @@ exportPng=()=>{if(pendingGoalScorer||pendingAssistForGoal||selectedAction||pendi
 const gcReportButton=document.getElementById('printBtn');if(gcReportButton)gcReportButton.onclick=exportPng;
 </script><script src="preferences.js?v=20261123-1"></script><script>window.addEventListener("gc:preferences",()=>{theme=document.body.classList.contains("light-mode")?"light":"dark";updateTimerDisplay();updatePlayersUI();GCPreferences.wake(running);});</script></body>
 </html>
+
 
 
 
